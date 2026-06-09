@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+{% block title %}파견 달력{% endblock %}
+{% block page_title %}파견 달력{% endblock %}
+
+{% block content %}
+<!-- 상단: 월 이동 + 다운로드 -->
+<div class="card mb-3">
+  <div class="card-body d-flex align-items-center justify-content-between flex-wrap gap-2">
+    <div class="d-flex align-items-center gap-2">
+      <a href="{{ url_for('calendar_page', month=prev_m) }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-chevron-left"></i>
+      </a>
+      <h4 class="mb-0 fw-bold mx-2" style="min-width:130px; text-align:center">{{ label }}</h4>
+      <a href="{{ url_for('calendar_page', month=next_m) }}" class="btn btn-outline-secondary btn-sm">
+        <i class="bi bi-chevron-right"></i>
+      </a>
+    </div>
+    <div class="d-flex align-items-center gap-2">
+      <a href="{{ url_for('excel_download', kind='calendar', month=year_month) }}" class="btn btn-outline-success btn-sm">
+        <i class="bi bi-download me-1"></i>엑셀 다운로드
+      </a>
+      <form method="GET" action="{{ url_for('calendar_page') }}">
+        <select name="month" class="form-select form-select-sm" onchange="this.form.submit()" style="min-width:130px">
+          {% for m in months %}
+          <option value="{{ m }}" {% if m == year_month %}selected{% endif %}>{{ m }}</option>
+          {% endfor %}
+        </select>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 범례 -->
+<div class="mb-3 d-flex flex-wrap gap-3 small align-items-center">
+  <span><span class="wb-legend wb-home"></span> 주재점포 배정</span>
+  <span><span class="wb-legend wb-pending"></span> 파견 미정</span>
+  <span><span class="wb-legend wb-cancel"></span> 파견 취소(X)</span>
+  <span class="text-danger"><i class="bi bi-circle-fill" style="font-size:8px"></i> 공휴일</span>
+</div>
+
+<!-- 주간 표 -->
+<div class="card">
+  <div class="card-body p-2 p-md-3">
+    {% for wk in board.weeks %}
+    <table class="wb-table mb-4">
+      <colgroup>
+        <col style="width:90px">
+        {% for d in wk.days %}<col>{% endfor %}
+      </colgroup>
+      <thead>
+        <tr class="wb-head">
+          <th>구분</th>
+          {% for d in wk.days %}<th>{{ ['월','화','수','목','금'][loop.index0] }}</th>{% endfor %}
+        </tr>
+        <tr class="wb-head">
+          <th></th>
+          {% for d in wk.days %}
+            <th class="{% if d.is_holiday %}wb-holiday{% endif %}">{{ d.label }}</th>
+          {% endfor %}
+        </tr>
+      </thead>
+      <tbody>
+        {% if wk.rows %}
+          {% for row in wk.rows %}
+          <tr class="wb-pair-top">
+            <td class="wb-label">파견요청자</td>
+            {% for cell in row.cells %}
+              <td class="wb-requester
+                {%- if cell.status == '배정불가' %} wb-cancel
+                {%- elif cell.status == '대기' and cell.requester %} wb-pending
+                {%- elif '(주재점포)' in cell.assignee %} wb-home{% endif %}">
+                {{ cell.requester }}
+              </td>
+            {% endfor %}
+          </tr>
+          <tr class="wb-pair-bottom">
+            <td class="wb-label">파견자</td>
+            {% for cell in row.cells %}
+              <td class="wb-assignee
+                {%- if cell.status == '배정불가' %} wb-cancel
+                {%- elif cell.status == '대기' and cell.requester %} wb-pending
+                {%- elif '(주재점포)' in cell.assignee %} wb-home{% endif %}">
+                {{ cell.assignee }}
+              </td>
+            {% endfor %}
+          </tr>
+          {% endfor %}
+        {% else %}
+          <tr class="wb-pair-top">
+            <td class="wb-label">파견요청자</td>
+            {% for d in wk.days %}<td></td>{% endfor %}
+          </tr>
+          <tr class="wb-pair-bottom">
+            <td class="wb-label">파견자</td>
+            {% for d in wk.days %}<td></td>{% endfor %}
+          </tr>
+        {% endif %}
+      </tbody>
+    </table>
+    {% endfor %}
+  </div>
+</div>
+{% endblock %}

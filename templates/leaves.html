@@ -1,0 +1,172 @@
+{% extends "base.html" %}
+{% block title %}휴가 일정 관리{% endblock %}
+{% block page_title %}휴가 일정 관리{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-auto">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
+      <i class="bi bi-plus-circle me-1"></i>휴가 등록
+    </button>
+  </div>
+  <div class="col-auto">
+    <a href="{{ url_for('excel_download', kind='leave') }}" class="btn btn-outline-success">
+      <i class="bi bi-download me-1"></i>엑셀 다운로드
+    </a>
+  </div>
+  <div class="col ms-auto">
+    <input type="text" id="searchInput" class="form-control" placeholder="이름 검색...">
+  </div>
+</div>
+
+<div class="alert alert-light border d-flex align-items-center">
+  <i class="bi bi-info-circle text-primary me-2"></i>
+  <span class="small">휴가 중인 파견전문직은 해당 날짜의 자동배정에서 제외됩니다.</span>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <span><i class="bi bi-calendar-x me-2 text-primary"></i><strong>휴가 일정 목록</strong></span>
+    <span class="badge bg-secondary">총 {{ leaves|length }}건</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="leaveTable" data-sortable>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th data-sort="text">파견전문직</th>
+            <th data-sort="text">휴가일자</th>
+            <th class="text-center">관리</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for l in leaves %}
+          <tr>
+            <td class="text-muted small">{{ loop.index }}</td>
+            <td><strong>{{ l.spec_name }}</strong></td>
+            <td><i class="bi bi-calendar-event me-1 text-muted"></i>{{ l.leave_date }}</td>
+            <td class="text-center">
+              <form method="POST" action="{{ url_for('delete_leave', lid=l.id) }}" class="d-inline"
+                    onsubmit="return confirm('삭제하시겠습니까?')">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="4" class="text-center text-muted py-5">등록된 휴가 일정이 없습니다.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 등록 모달 -->
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-calendar-x me-2"></i>휴가 등록</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('add_leave') }}">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">파견전문직 <span class="text-danger">*</span></label>
+            <select name="specialist_id" class="form-select" required>
+              <option value="">선택</option>
+              {% for s in specialists %}
+              <option value="{{ s.id }}">{{ s.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+
+          <!-- 단일 / 기간 선택 탭 -->
+          <ul class="nav nav-pills nav-fill mb-3" id="leaveTab">
+            <li class="nav-item">
+              <button type="button" class="nav-link active" id="tab-single"
+                      onclick="switchLeaveMode('single')">하루만</button>
+            </li>
+            <li class="nav-item">
+              <button type="button" class="nav-link" id="tab-range"
+                      onclick="switchLeaveMode('range')">기간 선택</button>
+            </li>
+          </ul>
+
+          <!-- mode 값 전달용 -->
+          <input type="hidden" name="mode" id="leaveMode" value="single">
+
+          <!-- 단일 날짜 -->
+          <div id="singlePane">
+            <label class="form-label fw-semibold">휴가일자 <span class="text-danger">*</span></label>
+            <input type="date" name="leave_date" id="leaveDate" class="form-control">
+          </div>
+
+          <!-- 기간 -->
+          <div id="rangePane" style="display:none">
+            <div class="row g-2">
+              <div class="col">
+                <label class="form-label fw-semibold">시작일</label>
+                <input type="date" name="start_date" id="startDate" class="form-control">
+              </div>
+              <div class="col">
+                <label class="form-label fw-semibold">종료일</label>
+                <input type="date" name="end_date" id="endDate" class="form-control">
+              </div>
+            </div>
+            <div class="form-text mt-2">
+              <i class="bi bi-info-circle me-1"></i>시작일부터 종료일까지 <strong>평일만</strong> 휴가로 등록됩니다. (주말 자동 제외)
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+          <button type="submit" class="btn btn-primary">등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('searchInput').addEventListener('input', function() {
+  const val = this.value.toLowerCase();
+  document.querySelectorAll('#leaveTable tbody tr').forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(val) ? '' : 'none';
+  });
+});
+
+// 하루만 / 기간 선택 전환
+function switchLeaveMode(mode) {
+  document.getElementById('leaveMode').value = mode;
+  const single = document.getElementById('singlePane');
+  const range = document.getElementById('rangePane');
+  const tabSingle = document.getElementById('tab-single');
+  const tabRange = document.getElementById('tab-range');
+  const leaveDate = document.getElementById('leaveDate');
+  const startDate = document.getElementById('startDate');
+  const endDate = document.getElementById('endDate');
+
+  if (mode === 'single') {
+    single.style.display = '';
+    range.style.display = 'none';
+    tabSingle.classList.add('active');
+    tabRange.classList.remove('active');
+    leaveDate.required = true;
+    startDate.required = false;
+    endDate.required = false;
+  } else {
+    single.style.display = 'none';
+    range.style.display = '';
+    tabSingle.classList.remove('active');
+    tabRange.classList.add('active');
+    leaveDate.required = false;
+    startDate.required = true;
+    endDate.required = true;
+  }
+}
+</script>
+{% endblock %}

@@ -1,0 +1,77 @@
+{% extends "base.html" %}
+{% block title %}엑셀 업로드/다운로드{% endblock %}
+{% block page_title %}엑셀 업로드 / 다운로드{% endblock %}
+
+{% block content %}
+<div class="alert alert-light border d-flex align-items-center mb-4">
+  <i class="bi bi-info-circle text-primary me-2"></i>
+  <span class="small">업로드 전 <strong>양식 다운로드</strong>로 빈 템플릿을 받아 컬럼명을 맞춰주세요. 컬럼명이 다르면 업로드가 거부됩니다.</span>
+</div>
+
+<!-- 업로드 섹션 -->
+<h5 class="fw-bold mb-3"><i class="bi bi-upload me-2 text-primary"></i>데이터 업로드</h5>
+<div class="row g-3 mb-4">
+  {% set uploads = [
+    ('branch', '지점 정보', 'bi-building', '지점명, 지역, 수도권여부, 영업직원수, 업무직원수'),
+    ('specialist', '파견전문직', 'bi-person-badge', '이름, 주재점포, 자택주소'),
+    ('travel', '이동시간', 'bi-clock', '파견전문직명, 지점명, 이동시간분'),
+    ('leave', '휴가 일정', 'bi-calendar-x', '파견전문직명, 휴가일자'),
+    ('request', '파견 요청', 'bi-inbox', '요청일자, 지점명, 휴가자')
+  ] %}
+  {% for kind, name, icon, cols in uploads %}
+  <div class="col-md-6 col-lg-4">
+    <div class="card h-100 excel-card">
+      <div class="card-body">
+        <div class="d-flex align-items-center mb-2">
+          <i class="bi {{ icon }} fs-4 text-primary me-2"></i>
+          <h6 class="fw-bold mb-0">{{ name }}</h6>
+        </div>
+        <p class="text-muted small mb-3">컬럼: {{ cols }}</p>
+        <form method="POST" action="{{ url_for('excel_upload', kind=kind) }}" enctype="multipart/form-data">
+          <div class="input-group input-group-sm mb-2">
+            <input type="file" name="file" class="form-control" accept=".xlsx,.xls" required>
+          </div>
+          <div class="d-flex gap-2">
+            <button type="submit" class="btn btn-sm btn-primary flex-grow-1">
+              <i class="bi bi-upload me-1"></i>업로드
+            </button>
+            <a href="{{ url_for('excel_template', kind=kind) }}" class="btn btn-sm btn-outline-secondary">
+              <i class="bi bi-file-earmark-arrow-down"></i> 양식
+            </a>
+          </div>
+        </form>
+      </div>
+    </div>
+  </div>
+  {% endfor %}
+</div>
+
+<!-- 다운로드 섹션 -->
+<h5 class="fw-bold mb-3"><i class="bi bi-download me-2 text-success"></i>데이터 다운로드</h5>
+<div class="card">
+  <div class="card-body">
+    <div class="row g-2">
+      {% set downloads = [
+        ('branch', '지점 정보'),
+        ('specialist', '파견전문직 정보'),
+        ('travel', '이동시간 정보'),
+        ('leave', '휴가 일정'),
+        ('request', '파견 요청'),
+        ('assignment', '자동 배정 결과'),
+        ('change', '수동 재배정 이력'),
+        ('stats', '통계 결과')
+      ] %}
+      {% for kind, name in downloads %}
+      <div class="col-6 col-md-4 col-lg-3">
+        <a href="{{ url_for('excel_download', kind=kind) }}" class="btn btn-outline-success w-100 text-start">
+          <i class="bi bi-file-earmark-spreadsheet me-1"></i>{{ name }}
+        </a>
+      </div>
+      {% endfor %}
+    </div>
+    <p class="text-muted small mt-3 mb-0">
+      <i class="bi bi-info-circle me-1"></i>파일명에는 자동으로 날짜가 포함됩니다 (예: dispatch_result_2026-07-03.xlsx)
+    </p>
+  </div>
+</div>
+{% endblock %}

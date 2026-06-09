@@ -1,0 +1,180 @@
+{% extends "base.html" %}
+{% block title %}이동시간 관리{% endblock %}
+{% block page_title %}이동시간 관리{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-auto">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
+      <i class="bi bi-plus-circle me-1"></i>이동시간 등록
+    </button>
+  </div>
+  <div class="col-auto">
+    <button class="btn btn-dark" data-bs-toggle="modal" data-bs-target="#autoModal">
+      <i class="bi bi-geo-alt me-1"></i>구글맵 자동 계산
+    </button>
+  </div>
+  <div class="col-auto">
+    <a href="{{ url_for('excel_download', kind='travel') }}" class="btn btn-outline-success">
+      <i class="bi bi-download me-1"></i>엑셀 다운로드
+    </a>
+  </div>
+  <div class="col ms-auto">
+    <input type="text" id="searchInput" class="form-control" placeholder="이름 또는 지점 검색...">
+  </div>
+</div>
+
+<div class="alert alert-light border d-flex align-items-center">
+  <i class="bi bi-info-circle text-primary me-2"></i>
+  <span class="small">파견전문직 자택에서 각 지점까지의 대중교통 이동시간(분)을 등록합니다. 자동배정 시 이동시간이 짧은 사람이 우선 배정됩니다.</span>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <span><i class="bi bi-clock me-2 text-primary"></i><strong>이동시간 목록</strong></span>
+    <span class="badge bg-secondary">총 {{ travel_times|length }}건</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="ttTable" data-sortable>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th data-sort="text">파견전문직</th>
+            <th data-sort="text">지점</th>
+            <th class="text-center" data-sort="num">이동시간</th>
+            <th class="text-center">관리</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for t in travel_times %}
+          <tr>
+            <td class="text-muted small">{{ loop.index }}</td>
+            <td><strong>{{ t.spec_name }}</strong></td>
+            <td>{{ t.branch_name }}</td>
+            <td class="text-center" data-value="{{ t.minutes }}">
+              {% if t.minutes <= 30 %}
+                <span class="badge bg-success">{{ t.minutes }}분</span>
+              {% elif t.minutes <= 90 %}
+                <span class="badge bg-warning text-dark">{{ t.minutes }}분</span>
+              {% else %}
+                <span class="badge bg-danger">{{ t.minutes }}분</span>
+              {% endif %}
+            </td>
+            <td class="text-center">
+              <form method="POST" action="{{ url_for('delete_travel_time', tid=t.id) }}" class="d-inline"
+                    onsubmit="return confirm('삭제하시겠습니까?')">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-5">등록된 이동시간이 없습니다.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 등록 모달 -->
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-clock me-2"></i>이동시간 등록</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('add_travel_time') }}">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">파견전문직 <span class="text-danger">*</span></label>
+            <select name="specialist_id" class="form-select" required>
+              <option value="">선택</option>
+              {% for s in specialists %}
+              <option value="{{ s.id }}">{{ s.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">지점 <span class="text-danger">*</span></label>
+            <select name="branch_id" class="form-select" required>
+              <option value="">선택</option>
+              {% for b in branches %}
+              <option value="{{ b.id }}">{{ b.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">이동시간 (분) <span class="text-danger">*</span></label>
+            <input type="number" name="minutes" class="form-control" placeholder="예: 25" min="0" required>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+          <button type="submit" class="btn btn-primary">등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 구글맵 자동 계산 모달 -->
+<div class="modal fade" id="autoModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-geo-alt me-2"></i>구글맵 자동 이동시간 계산</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('auto_fill_travel') }}"
+            onsubmit="document.getElementById('autoBtn').disabled=true; document.getElementById('autoBtn').innerHTML='<span class=\'spinner-border spinner-border-sm me-1\'></span>계산 중... (잠시 기다려주세요)';">
+        <div class="modal-body">
+          <div class="alert alert-light border small mb-3">
+            <i class="bi bi-info-circle text-primary me-1"></i>
+            파견전문직 <strong>자택 주소</strong>에서 각 지점 <strong>주소</strong>까지 대중교통 이동시간을
+            구글맵으로 자동 계산해 저장합니다. 주소가 비어 있으면 해당 항목은 건너뜁니다.
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">계산 대상</label>
+            <select name="specialist_id" class="form-select">
+              <option value="">전체 파견전문직</option>
+              {% for s in specialists %}
+              <option value="{{ s.id }}">{{ s.name }}만</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="form-check mb-2">
+            <input class="form-check-input" type="checkbox" name="overwrite" value="Y" id="overwriteChk">
+            <label class="form-check-label" for="overwriteChk">
+              이미 등록된 이동시간도 덮어쓰기
+            </label>
+            <div class="form-text">체크 안 하면 비어 있는 항목만 새로 채웁니다. (권장)</div>
+          </div>
+          <div class="alert alert-warning small mb-0">
+            <i class="bi bi-clock-history me-1"></i>
+            지점이 많으면 1~2분 정도 걸릴 수 있습니다. 버튼을 누른 뒤 창을 닫지 말고 기다려주세요.
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+          <button type="submit" class="btn btn-dark" id="autoBtn">
+            <i class="bi bi-play-fill me-1"></i>자동 계산 실행
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.getElementById('searchInput').addEventListener('input', function() {
+  const val = this.value.toLowerCase();
+  document.querySelectorAll('#ttTable tbody tr').forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(val) ? '' : 'none';
+  });
+});
+</script>
+{% endblock %}

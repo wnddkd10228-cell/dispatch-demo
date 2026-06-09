@@ -1,0 +1,322 @@
+/* ─────────────────────────────────────────────
+   유안타증권 파견배정 시스템 - 사내 시스템 스타일
+   ───────────────────────────────────────────── */
+@import url('https://cdn.jsdelivr.net/gh/orioncactus/pretendard@v1.3.9/dist/web/static/pretendard.css');
+
+:root {
+  --primary: #1B3A6B;       /* 증권사 네이비 */
+  --primary-dark: #142C52;
+  --primary-light: #5B8DEF;
+  --accent: #E05C2A;        /* 포인트 오렌지 */
+  --sidebar-width: 250px;
+  --bg: #F4F6FA;
+  --border: #E2E6ED;
+}
+
+* { box-sizing: border-box; }
+
+body {
+  font-family: 'Pretendard', -apple-system, 'Malgun Gothic', sans-serif;
+  background: var(--bg);
+  color: #2B2F36;
+  margin: 0;
+}
+
+/* ───── 사이드바 ───── */
+.sidebar {
+  position: fixed;
+  top: 0; left: 0;
+  width: var(--sidebar-width);
+  height: 100vh;
+  background: var(--primary);
+  color: #fff;
+  display: flex;
+  flex-direction: column;
+  z-index: 1040;
+  transition: transform .25s ease;
+}
+
+.sidebar-brand {
+  padding: 20px 18px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-bottom: 1px solid rgba(255,255,255,.12);
+}
+.brand-text { font-weight: 700; font-size: 15px; line-height: 1.3; }
+.brand-text small { font-weight: 400; opacity: .7; font-size: 11px; }
+
+.sidebar-menu {
+  list-style: none;
+  padding: 12px 0;
+  margin: 0;
+  flex: 1;
+  overflow-y: auto;
+}
+.menu-section {
+  padding: 14px 18px 6px;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: .5px;
+  color: rgba(255,255,255,.45);
+  font-weight: 600;
+}
+.sidebar-menu li a {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  color: rgba(255,255,255,.82);
+  text-decoration: none;
+  font-size: 14px;
+  border-left: 3px solid transparent;
+  transition: all .15s;
+}
+.sidebar-menu li a:hover {
+  background: rgba(255,255,255,.08);
+  color: #fff;
+}
+.sidebar-menu li a.active {
+  background: rgba(91,141,239,.22);
+  border-left-color: var(--primary-light);
+  color: #fff;
+  font-weight: 600;
+}
+.sidebar-menu li a i { font-size: 16px; width: 18px; text-align: center; }
+
+.sidebar-footer {
+  padding: 14px 18px;
+  border-top: 1px solid rgba(255,255,255,.12);
+  display: flex;
+  align-items: center;
+}
+.sidebar-footer .text-muted { color: rgba(255,255,255,.7) !important; }
+
+/* ───── 메인 콘텐츠 ───── */
+.main-content {
+  margin-left: var(--sidebar-width);
+  min-height: 100vh;
+}
+
+.top-header {
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  padding: 0 24px;
+  height: 60px;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  position: sticky;
+  top: 0;
+  z-index: 1020;
+}
+.page-title { font-size: 19px; font-weight: 700; margin: 0; color: var(--primary); }
+.header-right { margin-left: auto; }
+.sidebar-toggle { display: none; font-size: 20px; border: none; background: none; color: var(--primary); }
+
+.flash-container { padding: 16px 24px 0; }
+.content-area { padding: 24px; }
+
+/* ───── KPI 카드 ───── */
+.kpi-card {
+  background: #fff;
+  border-radius: 12px;
+  padding: 20px;
+  position: relative;
+  overflow: hidden;
+  border: 1px solid var(--border);
+  height: 100%;
+}
+.kpi-icon {
+  position: absolute;
+  right: 14px; top: 14px;
+  font-size: 28px;
+  opacity: .15;
+}
+.kpi-value { font-size: 32px; font-weight: 800; line-height: 1; margin-bottom: 6px; }
+.kpi-label { font-size: 13px; color: #6B7280; }
+.kpi-blue   { border-top: 3px solid var(--primary); }
+.kpi-blue   .kpi-value, .kpi-blue .kpi-icon { color: var(--primary); }
+.kpi-green  { border-top: 3px solid #2E7D32; }
+.kpi-green  .kpi-value, .kpi-green .kpi-icon { color: #2E7D32; }
+.kpi-orange { border-top: 3px solid var(--accent); }
+.kpi-orange .kpi-value, .kpi-orange .kpi-icon { color: var(--accent); }
+.kpi-red    { border-top: 3px solid #C62828; }
+.kpi-red    .kpi-value, .kpi-red .kpi-icon { color: #C62828; }
+
+/* ───── 카드 공통 ───── */
+.card {
+  border: 1px solid var(--border);
+  border-radius: 12px;
+  box-shadow: 0 1px 3px rgba(0,0,0,.04);
+}
+.card-header {
+  background: #fff;
+  border-bottom: 1px solid var(--border);
+  padding: 14px 18px;
+  font-size: 15px;
+  border-radius: 12px 12px 0 0 !important;
+}
+
+/* ───── 테이블 ───── */
+.table thead th {
+  background: #F8FAFC;
+  border-bottom: 2px solid var(--border);
+  font-size: 13px;
+  font-weight: 600;
+  color: #4B5563;
+  white-space: nowrap;
+}
+.table tbody td { font-size: 14px; vertical-align: middle; }
+.table-danger-soft { background: #FFF5F3; }
+
+/* ───── 버튼 ───── */
+.btn-primary {
+  background: var(--primary);
+  border-color: var(--primary);
+}
+.btn-primary:hover { background: var(--primary-dark); border-color: var(--primary-dark); }
+.btn-outline-primary { color: var(--primary); border-color: var(--primary); }
+.btn-outline-primary:hover { background: var(--primary); border-color: var(--primary); }
+
+/* ───── 로그인 ───── */
+.login-wrapper {
+  min-height: 100vh;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(135deg, var(--primary) 0%, var(--primary-dark) 100%);
+  padding: 20px;
+}
+.login-card {
+  background: #fff;
+  border-radius: 16px;
+  padding: 40px;
+  width: 100%;
+  max-width: 400px;
+  box-shadow: 0 20px 60px rgba(0,0,0,.3);
+}
+.login-logo { text-align: center; margin-bottom: 28px; }
+.login-logo-icon {
+  width: 56px; height: 56px;
+  background: var(--primary);
+  color: #fff;
+  border-radius: 14px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 28px;
+  font-weight: 800;
+  margin: 0 auto 14px;
+}
+.login-title { font-weight: 800; color: var(--primary); margin: 0; }
+.login-subtitle { color: #6B7280; font-size: 14px; margin: 4px 0 0; }
+
+/* ───── 자동배치 아이콘 ───── */
+.auto-assign-icon {
+  width: 72px; height: 72px;
+  background: linear-gradient(135deg, var(--primary), var(--primary-light));
+  border-radius: 50%;
+  display: flex; align-items: center; justify-content: center;
+  margin: 0 auto;
+  font-size: 32px;
+  color: #fff;
+}
+
+/* ───── 결과 요약 카드 ───── */
+.result-summary-card {
+  border-radius: 12px;
+  padding: 18px;
+  text-align: center;
+  border: 1px solid var(--border);
+}
+.rs-value { font-size: 28px; font-weight: 800; line-height: 1; }
+.rs-label { font-size: 13px; color: #6B7280; margin-top: 4px; }
+
+/* ───── 엑셀 카드 ───── */
+.excel-card { transition: transform .15s, box-shadow .15s; }
+.excel-card:hover { transform: translateY(-2px); box-shadow: 0 6px 18px rgba(0,0,0,.08); }
+
+/* ───── 사이드바 오버레이 (모바일) ───── */
+.sidebar-overlay {
+  display: none;
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,.4);
+  z-index: 1035;
+}
+
+/* ───── 반응형 ───── */
+@media (max-width: 991px) {
+  .sidebar { transform: translateX(-100%); }
+  .sidebar.open { transform: translateX(0); }
+  .main-content { margin-left: 0; }
+  .sidebar-toggle { display: inline-block; }
+  .sidebar-overlay.show { display: block; }
+}
+
+/* ───── 파견 달력 (세로형 주간 표) ───── */
+.wb-legend {
+  display: inline-block;
+  width: 16px; height: 16px;
+  border-radius: 3px;
+  vertical-align: middle;
+  border: 1px solid #D1D5DB;
+}
+.wb-legend.wb-home    { background: #DEEAF6; }
+.wb-legend.wb-pending { background: #FFFF00; }
+.wb-legend.wb-cancel  { background: #FCE4D6; }
+
+.wb-table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  font-size: 13px;
+  border: 2px solid #9AA3AD;
+}
+.wb-table th, .wb-table td {
+  border: 1px solid #C8CDD4;
+  padding: 7px 6px;
+  vertical-align: middle;
+  text-align: center;       /* 모든 문구 가운데 정렬 */
+  word-break: break-word;
+}
+.wb-table thead .wb-head th {
+  background: #E7E6E6;
+  font-weight: 700;
+  color: #374151;
+}
+.wb-table thead .wb-head th.wb-holiday { color: #C62828; }
+
+.wb-label {
+  background: #DDDDDD;
+  font-weight: 600;
+  color: #4B5563;
+  white-space: nowrap;
+}
+
+/* 파견요청자 / 파견자 묶음 구분 */
+.wb-pair-top td   { border-bottom: 1px dashed #C8CDD4; }   /* 쌍 안쪽: 점선 */
+.wb-pair-bottom td { border-bottom: 2px solid #9AA3AD; }   /* 쌍 바깥: 굵은 선 */
+.wb-requester { color: #1F2937; }
+.wb-assignee  { font-weight: 600; color: #1F2937; }
+
+/* 상태별 색 — 요청자/파견자 칸 모두 적용 */
+.wb-home    { background: #DEEAF6 !important; }                       /* 주재점포: 파랑 */
+.wb-pending { background: #FFF8B8 !important; }                       /* 파견 미정: 옅은 노랑 */
+.wb-assignee.wb-pending { background: #FFFF00 !important; }           /* 파견자 미정칸은 진한 노랑 */
+.wb-cancel  { background: #FCE4D6 !important; }                       /* 취소(X): 주황 */
+.wb-assignee.wb-cancel { color: #C62828; }
+
+/* 모바일 */
+@media (max-width: 767px) {
+  .wb-table { font-size: 11px; }
+  .wb-table th, .wb-table td { padding: 4px 3px; }
+  .wb-label { font-size: 10px; }
+}
+
+
+/* ───── 테이블 클릭 정렬 ───── */
+th[data-sort] { user-select: none; white-space: nowrap; }
+th[data-sort]:hover { background: #EEF2FF !important; }
+.sort-arrow { color: var(--primary); font-size: 11px; }

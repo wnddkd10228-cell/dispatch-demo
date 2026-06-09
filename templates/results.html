@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}배정 결과{% endblock %}
+{% block page_title %}배정 결과{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-auto">
+    <form method="GET" action="{{ url_for('results_page') }}" class="d-flex gap-2">
+      <select name="date" class="form-select" onchange="this.form.submit()">
+        <option value="">날짜 선택</option>
+        {% for d in dates %}
+        <option value="{{ d }}" {% if d == selected_date %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+  {% if selected_date %}
+  <div class="col-auto">
+    <a href="{{ url_for('excel_download', kind='assignment', date=selected_date) }}" class="btn btn-outline-success">
+      <i class="bi bi-download me-1"></i>결과 엑셀 다운로드
+    </a>
+  </div>
+  <div class="col-auto">
+    <a href="{{ url_for('manual_page', date=selected_date) }}" class="btn btn-outline-primary">
+      <i class="bi bi-pencil-square me-1"></i>수동 재배정
+    </a>
+  </div>
+  {% endif %}
+</div>
+
+{% if selected_date %}
+  {% set done = assignments | selectattr('status', 'equalto', '배정완료') | list | length %}
+  {% set fail = assignments | selectattr('status', 'equalto', '배정불가') | list | length %}
+
+  <div class="row g-3 mb-3">
+    <div class="col-6 col-md-3">
+      <div class="result-summary-card bg-light">
+        <div class="rs-value">{{ assignments|length }}</div>
+        <div class="rs-label">전체 요청</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="result-summary-card" style="background:#E8F5E9">
+        <div class="rs-value text-success">{{ done }}</div>
+        <div class="rs-label">배정 완료</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="result-summary-card" style="background:#FBE9E7">
+        <div class="rs-value text-danger">{{ fail }}</div>
+        <div class="rs-label">배정 불가</div>
+      </div>
+    </div>
+    <div class="col-6 col-md-3">
+      <div class="result-summary-card bg-light">
+        <div class="rs-value text-primary">
+          {{ ((done / assignments|length * 100) | round(0) | int) if assignments|length else 0 }}%
+        </div>
+        <div class="rs-label">배정률</div>
+      </div>
+    </div>
+  </div>
+
+  <div class="card">
+    <div class="card-header d-flex align-items-center">
+      <i class="bi bi-list-check me-2 text-primary"></i>
+      <strong>{{ selected_date }} 배정 결과</strong>
+    </div>
+    <div class="card-body p-0">
+      <div class="table-responsive">
+        <table class="table table-hover mb-0">
+          <thead>
+            <tr>
+              <th>지점</th>
+              <th>배정자</th>
+              <th class="text-center">상태</th>
+              <th>배정 사유</th>
+              <th class="text-center">이동시간</th>
+              <th class="text-center">최근 3개월</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for a in assignments %}
+            <tr class="{% if a.status == '배정불가' %}table-danger-soft{% endif %}">
+              <td><strong>{{ a.branch_name }}</strong></td>
+              <td>
+                {% if a.spec_name %}
+                  <i class="bi bi-person-circle me-1 text-primary"></i>{{ a.spec_name }}
+                {% else %}
+                  <span class="text-muted">-</span>
+                {% endif %}
+              </td>
+              <td class="text-center">
+                {% if a.status == '배정완료' %}
+                  <span class="badge bg-success">배정완료</span>
+                {% else %}
+                  <span class="badge bg-danger">배정불가</span>
+                {% endif %}
+              </td>
+              <td class="small text-muted">{{ a.reason or '-' }}</td>
+              <td class="text-center">{% if a.travel_minutes %}{{ a.travel_minutes }}분{% else %}-{% endif %}</td>
+              <td class="text-center">{% if a.recent_count is not none %}{{ a.recent_count }}회{% else %}-{% endif %}</td>
+            </tr>
+            {% else %}
+            <tr><td colspan="6" class="text-center text-muted py-5">
+              배정 결과가 없습니다. <a href="{{ url_for('auto_assign_page') }}">자동 배치</a>를 먼저 실행해주세요.
+            </td></tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+{% else %}
+  <div class="card">
+    <div class="card-body text-center py-5 text-muted">
+      <i class="bi bi-calendar-check fs-1 mb-3 d-block"></i>
+      조회할 날짜를 선택해주세요.
+    </div>
+  </div>
+{% endif %}
+{% endblock %}

@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+{% block title %}통계{% endblock %}
+{% block page_title %}통계{% endblock %}
+
+{% block content %}
+<div class="mb-3">
+  <a href="{{ url_for('excel_download', kind='stats') }}" class="btn btn-outline-success">
+    <i class="bi bi-download me-1"></i>통계 엑셀 다운로드
+  </a>
+</div>
+
+<!-- 요약 카드 -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card kpi-blue">
+      <div class="kpi-icon"><i class="bi bi-people"></i></div>
+      <div class="kpi-value">{{ spec_stats|length }}</div>
+      <div class="kpi-label">파견전문직 수</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card kpi-green">
+      <div class="kpi-icon"><i class="bi bi-check2-all"></i></div>
+      <div class="kpi-value">{{ spec_stats | sum(attribute='total_count') }}</div>
+      <div class="kpi-label">누적 배정 건수</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card kpi-orange">
+      <div class="kpi-icon"><i class="bi bi-pencil-square"></i></div>
+      <div class="kpi-value">{{ manual_cnt }}</div>
+      <div class="kpi-label">수동 재배정 횟수</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card kpi-red">
+      <div class="kpi-icon"><i class="bi bi-x-octagon"></i></div>
+      <div class="kpi-value">{{ branch_stats | sum(attribute='unassigned_cnt') }}</div>
+      <div class="kpi-label">배정불가 건수</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <!-- 파견전문직별 누적 배정 차트 -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-person-lines-fill me-2 text-primary"></i><strong>파견전문직별 배정 횟수</strong></div>
+      <div class="card-body"><canvas id="specChart" height="220"></canvas></div>
+    </div>
+  </div>
+  <!-- 수도권/비수도권 비율 -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-pie-chart me-2 text-primary"></i><strong>수도권 / 비수도권 배정 현황</strong></div>
+      <div class="card-body"><canvas id="metroChart" height="220"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-3">
+  <!-- 월별 전체 현황 -->
+  <div class="col-lg-12">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-graph-up me-2 text-primary"></i><strong>월별 전체 파견 현황</strong></div>
+      <div class="card-body"><canvas id="monthlyChart" height="100"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3">
+  <!-- 파견전문직별 편중도 표 -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-table me-2 text-primary"></i><strong>파견전문직별 배정 편중도</strong></div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead><tr><th>이름</th><th class="text-center">최근 3개월</th><th class="text-center">누적</th><th class="text-center">편중도</th></tr></thead>
+            <tbody>
+              {% set total_all = spec_stats | sum(attribute='total_count') %}
+              {% for s in spec_stats %}
+              <tr>
+                <td>{{ s.name }}</td>
+                <td class="text-center">{{ s.recent_3m }}회</td>
+                <td class="text-center">{{ s.total_count }}회</td>
+                <td class="text-center">
+                  {% set pct = (s.total_count / total_all * 100) | round(1) if total_all else 0 %}
+                  <span class="badge {% if pct > 30 %}bg-danger{% elif pct > 20 %}bg-warning text-dark{% else %}bg-secondary{% endif %}">
+                    {{ pct }}%
+                  </span>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-4">데이터 없음</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- 지점별 요청/배정 표 -->
+  <div class="col-lg-6">
+    <div class="card h-100">
+      <div class="card-header"><i class="bi bi-building me-2 text-primary"></i><strong>지점별 파견 현황</strong></div>
+      <div class="card-body p-0" style="max-height:340px; overflow-y:auto">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead><tr><th>지점</th><th class="text-center">요청</th><th class="text-center">완료</th><th class="text-center">불가</th></tr></thead>
+            <tbody>
+              {% for b in branch_stats %}
+              <tr>
+                <td>{{ b.branch_name }}</td>
+                <td class="text-center">{{ b.request_cnt }}</td>
+                <td class="text-center text-success">{{ b.assigned_cnt }}</td>
+                <td class="text-center text-danger">{{ b.unassigned_cnt }}</td>
+              </tr>
+              {% else %}
+              <tr><td colspan="4" class="text-center text-muted py-4">데이터 없음</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const specStats = {{ spec_stats | tojson }};
+const metroStats = {{ metro | tojson }};
+const monthlyStats = {{ monthly | tojson }};
+
+// 파견전문직별 배정 차트
+new Chart(document.getElementById('specChart'), {
+  type: 'bar',
+  data: {
+    labels: specStats.map(s => s.name),
+    datasets: [
+      { label: '누적', data: specStats.map(s => s.total_count), backgroundColor: '#1B3A6B', borderRadius: 4 },
+      { label: '최근 3개월', data: specStats.map(s => s.recent_3m), backgroundColor: '#5B8DEF', borderRadius: 4 }
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'top' } },
+    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+});
+
+// 수도권/비수도권
+const metroLabels = metroStats.map(m => m.is_metro === 'Y' ? '수도권' : '비수도권');
+const metroValues = metroStats.map(m => m.cnt);
+new Chart(document.getElementById('metroChart'), {
+  type: 'doughnut',
+  data: {
+    labels: metroLabels.length ? metroLabels : ['데이터 없음'],
+    datasets: [{ data: metroValues.length ? metroValues : [1], backgroundColor: ['#1B3A6B', '#E05C2A'] }]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'bottom' } } }
+});
+
+// 월별 전체 현황
+new Chart(document.getElementById('monthlyChart'), {
+  type: 'line',
+  data: {
+    labels: monthlyStats.map(m => m.month),
+    datasets: [
+      { label: '전체 요청', data: monthlyStats.map(m => m.total_req), borderColor: '#1B3A6B', backgroundColor: 'rgba(27,58,107,.1)', tension: .3, fill: true },
+      { label: '배정완료', data: monthlyStats.map(m => m.assigned), borderColor: '#2E7D32', tension: .3 },
+      { label: '배정불가', data: monthlyStats.map(m => m.unassigned), borderColor: '#E05C2A', tension: .3 }
+    ]
+  },
+  options: { responsive: true, plugins: { legend: { position: 'top' } },
+    scales: { y: { beginAtZero: true, ticks: { stepSize: 1 } } } }
+});
+</script>
+{% endblock %}

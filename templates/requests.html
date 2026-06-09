@@ -1,0 +1,335 @@
+{% extends "base.html" %}
+{% block title %}파견 요청 관리{% endblock %}
+{% block page_title %}파견 요청 관리{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-auto">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
+      <i class="bi bi-plus-circle me-1"></i>요청 등록
+    </button>
+  </div>
+  <div class="col-auto">
+    <a href="{{ url_for('excel_download', kind='request') }}" class="btn btn-outline-success">
+      <i class="bi bi-download me-1"></i>엑셀 다운로드
+    </a>
+  </div>
+  <div class="col-auto">
+    <button type="button" class="btn btn-outline-danger" id="bulkDeleteBtn" onclick="submitBulkDelete()">
+      <i class="bi bi-trash me-1"></i>선택 삭제 (<span id="selCount">0</span>)
+    </button>
+  </div>
+  <div class="col-auto">
+    <select id="dateFilter" class="form-select">
+      <option value="">전체 날짜</option>
+      {% for d in dates %}
+      <option value="{{ d }}">{{ d }}</option>
+      {% endfor %}
+    </select>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <span><i class="bi bi-inbox me-2 text-primary"></i><strong>파견 요청 목록</strong></span>
+    <span class="badge bg-secondary">총 {{ requests|length }}건</span>
+  </div>
+  <div class="card-body p-0">
+    <form method="POST" action="{{ url_for('delete_requests_bulk') }}" id="bulkForm">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="reqTable" data-sortable>
+        <thead>
+          <tr>
+            <th style="width:36px" class="text-center">
+              <input type="checkbox" class="form-check-input" id="checkAll" onclick="toggleAll(this)">
+            </th>
+            <th>#</th>
+            <th data-sort="text">요청일자</th>
+            <th data-sort="text">지점</th>
+            <th data-sort="text">휴가자</th>
+            <th class="text-center" data-sort="text">수도권</th>
+            <th class="text-center" data-sort="num">업무직원</th>
+            <th class="text-center" data-sort="text">상태</th>
+            <th class="text-center">관리</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for r in requests %}
+          <tr data-date="{{ r.request_date }}">
+            <td class="text-center">
+              <input type="checkbox" class="form-check-input row-check" name="req_ids" value="{{ r.id }}" onclick="updateCount()">
+            </td>
+            <td class="text-muted small">{{ loop.index }}</td>
+            <td><i class="bi bi-calendar-event me-1 text-muted"></i>{{ r.request_date }}</td>
+            <td><strong>{{ r.branch_name }}</strong></td>
+            <td>
+              {% if r.on_leave_names %}
+                <span class="text-muted"><i class="bi bi-person-dash me-1"></i>{{ r.on_leave_names }}</span>
+              {% else %}
+                <span class="text-muted small">-</span>
+              {% endif %}
+            </td>
+            <td class="text-center" data-value="{{ r.is_metro }}">
+              {% if r.is_metro == 'Y' %}<span class="badge bg-primary">수도권</span>
+              {% else %}<span class="badge bg-light text-secondary border">비수도권</span>{% endif %}
+            </td>
+            <td class="text-center" data-value="{{ r.ops_staff }}">
+              {% if r.ops_staff == 2 %}<span class="badge bg-warning text-dark">{{ r.ops_staff }}명 ★</span>
+              {% else %}{{ r.ops_staff }}명{% endif %}
+            </td>
+            <td class="text-center">
+              {% if r.status == '대기' %}<span class="badge bg-secondary">대기</span>
+              {% else %}<span class="badge bg-success">처리됨</span>{% endif %}
+            </td>
+            <td class="text-center">
+              <button type="button" class="btn btn-sm btn-outline-primary me-1"
+                onclick="openEditModal({{ r.id }}, '{{ r.request_date }}', '{{ r.branch_id }}', '{{ (r.on_leave_names or '')|replace("'", "\\'") }}')">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <button type="button" class="btn btn-sm btn-outline-danger"
+                onclick="deleteSingle({{ r.id }})">
+                <i class="bi bi-trash"></i>
+              </button>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="9" class="text-center text-muted py-5">등록된 파견 요청이 없습니다.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+    </form>
+    <!-- 단일 삭제용 숨은 폼 -->
+    <form method="POST" id="singleDeleteForm" style="display:none"></form>
+  </div>
+</div>
+
+<!-- 등록 모달 -->
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-inbox me-2"></i>파견 요청 등록</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('add_request') }}">
+        <div class="modal-body">
+          <!-- 단일 / 기간 탭 -->
+          <ul class="nav nav-pills nav-fill mb-3">
+            <li class="nav-item">
+              <button type="button" class="nav-link active" id="rtab-single" onclick="switchReqMode('single')">하루만</button>
+            </li>
+            <li class="nav-item">
+              <button type="button" class="nav-link" id="rtab-range" onclick="switchReqMode('range')">기간 선택</button>
+            </li>
+          </ul>
+          <input type="hidden" name="mode" id="reqMode" value="single">
+
+          <!-- 단일 -->
+          <div id="reqSinglePane" class="mb-3">
+            <label class="form-label fw-semibold">요청일자 <span class="text-danger">*</span></label>
+            <input type="date" name="request_date" id="reqDate" class="form-control">
+          </div>
+
+          <!-- 기간 -->
+          <div id="reqRangePane" class="mb-3" style="display:none">
+            <div class="row g-2">
+              <div class="col">
+                <label class="form-label fw-semibold">시작일</label>
+                <input type="date" name="start_date" id="reqStart" class="form-control">
+              </div>
+              <div class="col">
+                <label class="form-label fw-semibold">종료일</label>
+                <input type="date" name="end_date" id="reqEnd" class="form-control">
+              </div>
+            </div>
+            <div class="form-text mt-2"><i class="bi bi-info-circle me-1"></i>기간 내 평일에 같은 지점 요청이 한 번에 등록됩니다. (주말 제외, 휴가자 동일 적용)</div>
+          </div>
+
+          <div class="mb-3">
+            <label class="form-label fw-semibold">지점 <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" list="branchList" id="addBranchInput"
+                   placeholder="지점명을 입력하세요 (예: 강남)" autocomplete="off"
+                   oninput="syncBranchId('addBranchInput','addBranchId')">
+            <input type="hidden" name="branch_id" id="addBranchId">
+            <div class="form-text">지점명을 입력하면 후보가 자동으로 표시됩니다. 목록에서 선택하세요.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">휴가자</label>
+            <input type="text" name="on_leave_names" class="form-control" placeholder="예: 김지점 (여러 명이면 쉼표로 구분: 김지점, 이대리)">
+            <div class="form-text">이 지점에서 휴가로 자리를 비우는 직원 이름입니다. 비워둬도 됩니다.</div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+          <button type="submit" class="btn btn-primary">등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 수정 모달 -->
+<div class="modal fade" id="editModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-pencil me-2"></i>파견 요청 수정</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="reqEditForm">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">요청일자 <span class="text-danger">*</span></label>
+            <input type="date" name="request_date" id="editReqDate" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">지점 <span class="text-danger">*</span></label>
+            <input type="text" class="form-control" list="branchList" id="editBranchInput"
+                   placeholder="지점명을 입력하세요" autocomplete="off"
+                   oninput="syncBranchId('editBranchInput','editReqBranch')">
+            <input type="hidden" name="branch_id" id="editReqBranch">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">휴가자</label>
+            <input type="text" name="on_leave_names" id="editReqLeave" class="form-control" placeholder="예: 김지점, 이대리">
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+          <button type="submit" class="btn btn-primary">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 지점 자동완성 후보 목록 (등록·수정 모달 공용) -->
+<datalist id="branchList">
+  {% for b in branches %}
+  <option value="{{ b.name }} ({{ b.region }})" data-id="{{ b.id }}"></option>
+  {% endfor %}
+</datalist>
+{% endblock %}
+
+{% block scripts %}
+<script>
+// 전체 선택
+function toggleAll(src) {
+  document.querySelectorAll('#reqTable .row-check').forEach(cb => {
+    // 화면에 보이는(필터 통과) 행만 선택
+    if (cb.closest('tr').style.display !== 'none') cb.checked = src.checked;
+  });
+  updateCount();
+}
+// 선택 개수 갱신
+function updateCount() {
+  const n = document.querySelectorAll('#reqTable .row-check:checked').length;
+  document.getElementById('selCount').textContent = n;
+}
+// 일괄 삭제
+function submitBulkDelete() {
+  const n = document.querySelectorAll('#reqTable .row-check:checked').length;
+  if (n === 0) { alert('삭제할 항목을 선택해주세요.'); return; }
+  if (confirm(n + '건의 파견 요청을 삭제하시겠습니까?')) {
+    document.getElementById('bulkForm').submit();
+  }
+}
+// 단일 삭제
+function deleteSingle(id) {
+  if (confirm('이 파견 요청을 삭제하시겠습니까?')) {
+    const f = document.getElementById('singleDeleteForm');
+    f.action = '/requests/delete/' + id;
+    f.submit();
+  }
+}
+document.getElementById('dateFilter').addEventListener('change', function() {
+  const val = this.value;
+  document.querySelectorAll('#reqTable tbody tr').forEach(tr => {
+    if (!val) { tr.style.display = ''; return; }
+    tr.style.display = tr.dataset.date === val ? '' : 'none';
+  });
+});
+
+// 하루만 / 기간 전환
+function switchReqMode(mode) {
+  document.getElementById('reqMode').value = mode;
+  const single = document.getElementById('reqSinglePane');
+  const range = document.getElementById('reqRangePane');
+  const reqDate = document.getElementById('reqDate');
+  const reqStart = document.getElementById('reqStart');
+  const reqEnd = document.getElementById('reqEnd');
+  document.getElementById('rtab-single').classList.toggle('active', mode === 'single');
+  document.getElementById('rtab-range').classList.toggle('active', mode === 'range');
+  if (mode === 'single') {
+    single.style.display = ''; range.style.display = 'none';
+    reqDate.required = true; reqStart.required = false; reqEnd.required = false;
+  } else {
+    single.style.display = 'none'; range.style.display = '';
+    reqDate.required = false; reqStart.required = true; reqEnd.required = true;
+  }
+}
+
+// 입력한 지점명 → 숨은 branch_id 로 변환
+function syncBranchId(inputId, hiddenId) {
+  const input = document.getElementById(inputId);
+  const hidden = document.getElementById(hiddenId);
+  const val = input.value.trim();
+  const opts = document.querySelectorAll('#branchList option');
+  let matched = '';
+  opts.forEach(o => {
+    if (o.value === val) matched = o.getAttribute('data-id');
+  });
+  hidden.value = matched;
+  // 일치하면 초록 테두리, 아니면 빨간 테두리로 안내
+  if (matched) {
+    input.classList.remove('is-invalid');
+    input.classList.add('is-valid');
+  } else if (val === '') {
+    input.classList.remove('is-valid', 'is-invalid');
+  } else {
+    input.classList.remove('is-valid');
+    input.classList.add('is-invalid');
+  }
+}
+
+// 등록 폼 제출 전 검증: 지점이 선택되지 않았으면 막기
+document.querySelector('#addModal form').addEventListener('submit', function(e) {
+  if (!document.getElementById('addBranchId').value) {
+    e.preventDefault();
+    alert('지점을 목록에서 정확히 선택해주세요.');
+  }
+});
+document.getElementById('reqEditForm').addEventListener('submit', function(e) {
+  if (!document.getElementById('editReqBranch').value) {
+    e.preventDefault();
+    alert('지점을 목록에서 정확히 선택해주세요.');
+  }
+});
+
+// 등록 모달 열릴 때 지점 입력칸 초기화
+document.getElementById('addModal').addEventListener('show.bs.modal', function() {
+  const input = document.getElementById('addBranchInput');
+  input.value = '';
+  document.getElementById('addBranchId').value = '';
+  input.classList.remove('is-valid', 'is-invalid');
+});
+
+// 수정 모달
+function openEditModal(id, date, branchId, leaveNames) {
+  document.getElementById('reqEditForm').action = `/requests/edit/${id}`;
+  document.getElementById('editReqDate').value = date;
+  document.getElementById('editReqBranch').value = branchId;
+  document.getElementById('editReqLeave').value = leaveNames;
+  // 숨은 id에 맞는 지점명을 입력칸에 표시
+  const input = document.getElementById('editBranchInput');
+  let name = '';
+  document.querySelectorAll('#branchList option').forEach(o => {
+    if (o.getAttribute('data-id') === String(branchId)) name = o.value;
+  });
+  input.value = name;
+  input.classList.remove('is-valid', 'is-invalid');
+  new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+</script>
+{% endblock %}

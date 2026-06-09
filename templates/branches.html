@@ -1,0 +1,213 @@
+{% extends "base.html" %}
+{% block title %}지점 관리{% endblock %}
+{% block page_title %}지점 관리{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-auto">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
+      <i class="bi bi-plus-circle me-1"></i>지점 등록
+    </button>
+  </div>
+  <div class="col-auto">
+    <a href="{{ url_for('excel_download', kind='branch') }}" class="btn btn-outline-success">
+      <i class="bi bi-download me-1"></i>엑셀 다운로드
+    </a>
+  </div>
+  <div class="col ms-auto">
+    <input type="text" id="searchInput" class="form-control" placeholder="지점명 검색...">
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <span><i class="bi bi-building me-2 text-primary"></i><strong>지점 목록</strong></span>
+    <span class="badge bg-secondary">총 {{ branches|length }}개</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" id="branchTable" data-sortable>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th data-sort="text">지점명</th>
+            <th data-sort="text">지역</th>
+            <th class="text-center" data-sort="text">수도권</th>
+            <th class="text-center" data-sort="num">영업직원</th>
+            <th class="text-center" data-sort="num">업무직원</th>
+            <th class="text-center" data-sort="num">우선순위 점수</th>
+            <th class="text-center">관리</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for b in branches %}
+          <tr>
+            <td class="text-muted small">{{ loop.index }}</td>
+            <td><strong>{{ b.name }}</strong></td>
+            <td>{{ b.region }}</td>
+            <td class="text-center" data-value="{{ b.is_metro }}">
+              {% if b.is_metro == 'Y' %}
+                <span class="badge bg-primary">수도권</span>
+              {% else %}
+                <span class="badge bg-light text-secondary border">비수도권</span>
+              {% endif %}
+            </td>
+            <td class="text-center" data-value="{{ b.sales_staff }}">{{ b.sales_staff }}명</td>
+            <td class="text-center" data-value="{{ b.ops_staff }}">
+              {% if b.ops_staff == 2 %}
+                <span class="badge bg-warning text-dark">{{ b.ops_staff }}명 ★</span>
+              {% else %}
+                {{ b.ops_staff }}명
+              {% endif %}
+            </td>
+            {% if b.ops_staff <= 2 %}{% set ops_score = 400 %}
+            {% elif b.ops_staff == 3 %}{% set ops_score = 300 %}
+            {% elif b.ops_staff == 4 %}{% set ops_score = 200 %}
+            {% elif b.ops_staff == 5 %}{% set ops_score = 100 %}
+            {% else %}{% set ops_score = 0 %}{% endif %}
+            {% set score = ops_score + b.sales_staff + (0.5 if b.is_metro == 'Y' else 0) %}
+            <td class="text-center" data-value="{{ score }}">
+              <span class="badge bg-dark">{{ score }}점</span>
+            </td>
+            <td class="text-center">
+              <button class="btn btn-sm btn-outline-primary me-1"
+                onclick="openEditModal({{ b.id }}, '{{ b.name }}', '{{ b.region }}', '{{ b.is_metro }}', {{ b.sales_staff }}, {{ b.ops_staff }}, '{{ b.address or '' }}')">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <form method="POST" action="{{ url_for('delete_branch', bid=b.id) }}" class="d-inline"
+                    onsubmit="return confirm('{{ b.name }} 지점을 삭제하시겠습니까?')">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="8" class="text-center text-muted py-5">등록된 지점이 없습니다.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 등록 모달 -->
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-building me-2"></i>지점 등록</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('add_branch') }}">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">지점명 <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control" placeholder="예: 강남금융센터" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">지역 <span class="text-danger">*</span></label>
+            <input type="text" name="region" class="form-control" placeholder="예: 서울" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">지점 주소</label>
+            <input type="text" name="address" class="form-control" placeholder="예: 서울특별시 강남구 테헤란로 123">
+            <div class="form-text">구글맵 자동 이동시간 계산에 사용됩니다. 상세할수록 정확합니다.</div>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">수도권 여부</label>
+            <select name="is_metro" class="form-select">
+              <option value="Y">수도권 (Y)</option>
+              <option value="N">비수도권 (N)</option>
+            </select>
+          </div>
+          <div class="row g-2">
+            <div class="col">
+              <label class="form-label fw-semibold">영업직원 수</label>
+              <input type="number" name="sales_staff" class="form-control" value="0" min="0">
+            </div>
+            <div class="col">
+              <label class="form-label fw-semibold">업무직원 수</label>
+              <input type="number" name="ops_staff" class="form-control" value="2" min="0">
+              <div class="form-text text-warning">2명이면 우선순위 1순위</div>
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+          <button type="submit" class="btn btn-primary">등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 수정 모달 -->
+<div class="modal fade" id="editModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-pencil me-2"></i>지점 수정</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="editForm">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">지점명</label>
+            <input type="text" name="name" id="editName" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">지역</label>
+            <input type="text" name="region" id="editRegion" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">지점 주소</label>
+            <input type="text" name="address" id="editAddress" class="form-control" placeholder="예: 서울특별시 강남구 테헤란로 123">
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">수도권 여부</label>
+            <select name="is_metro" id="editMetro" class="form-select">
+              <option value="Y">수도권 (Y)</option>
+              <option value="N">비수도권 (N)</option>
+            </select>
+          </div>
+          <div class="row g-2">
+            <div class="col">
+              <label class="form-label fw-semibold">영업직원 수</label>
+              <input type="number" name="sales_staff" id="editSales" class="form-control" min="0">
+            </div>
+            <div class="col">
+              <label class="form-label fw-semibold">업무직원 수</label>
+              <input type="number" name="ops_staff" id="editOps" class="form-control" min="0">
+            </div>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+          <button type="submit" class="btn btn-primary">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEditModal(id, name, region, metro, sales, ops, address) {
+  document.getElementById('editForm').action = `/branches/edit/${id}`;
+  document.getElementById('editName').value = name;
+  document.getElementById('editRegion').value = region;
+  document.getElementById('editMetro').value = metro;
+  document.getElementById('editSales').value = sales;
+  document.getElementById('editOps').value = ops;
+  document.getElementById('editAddress').value = address;
+  new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+// 검색 필터
+document.getElementById('searchInput').addEventListener('input', function() {
+  const val = this.value.toLowerCase();
+  document.querySelectorAll('#branchTable tbody tr').forEach(tr => {
+    tr.style.display = tr.textContent.toLowerCase().includes(val) ? '' : 'none';
+  });
+});
+</script>
+{% endblock %}

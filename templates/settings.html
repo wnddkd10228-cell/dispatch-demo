@@ -1,0 +1,86 @@
+{% extends "base.html" %}
+{% block title %}설정{% endblock %}
+{% block page_title %}설정{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-lg-6">
+    <div class="card">
+      <div class="card-header"><i class="bi bi-key me-2 text-primary"></i><strong>비밀번호 변경</strong></div>
+      <div class="card-body">
+        <form method="POST" action="{{ url_for('settings') }}">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">현재 비밀번호</label>
+            <input type="password" name="current_password" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">새 비밀번호</label>
+            <input type="password" name="new_password" class="form-control" required>
+            <div class="form-text">6자 이상 입력해주세요.</div>
+          </div>
+          <div class="mb-4">
+            <label class="form-label fw-semibold">새 비밀번호 확인</label>
+            <input type="password" name="confirm_password" class="form-control" required>
+          </div>
+          <button type="submit" class="btn btn-primary">
+            <i class="bi bi-check-lg me-1"></i>비밀번호 변경
+          </button>
+        </form>
+      </div>
+    </div>
+
+    <!-- 공휴일 관리 -->
+    <div class="card mt-4">
+      <div class="card-header"><i class="bi bi-calendar-heart me-2 text-primary"></i><strong>공휴일 관리</strong></div>
+      <div class="card-body">
+        <p class="text-muted small mb-3">
+          등록한 공휴일은 파견 달력에서 주말처럼 빨간 날로 표시됩니다. 설날·추석·임시공휴일 등을 직접 등록하세요.
+        </p>
+        <form method="POST" action="{{ url_for('add_holiday') }}" class="row g-2 mb-3">
+          <div class="col-auto">
+            <input type="date" name="holiday_date" class="form-control" required>
+          </div>
+          <div class="col">
+            <input type="text" name="name" class="form-control" placeholder="공휴일 이름 (예: 추석)">
+          </div>
+          <div class="col-auto">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-plus-lg me-1"></i>등록</button>
+          </div>
+        </form>
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead><tr><th>날짜</th><th>이름</th><th class="text-center" style="width:60px">삭제</th></tr></thead>
+            <tbody>
+              {% for h in holidays %}
+              <tr>
+                <td>{{ h.holiday_date }}</td>
+                <td>{{ h.name or '-' }}</td>
+                <td class="text-center">
+                  <form method="POST" action="{{ url_for('delete_holiday', hid=h.id) }}" class="d-inline"
+                        onsubmit="return confirm('삭제하시겠습니까?')">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+                  </form>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="3" class="text-center text-muted py-3">등록된 공휴일이 없습니다.</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+
+    <div class="card mt-4">
+      <div class="card-header"><i class="bi bi-info-circle me-2 text-primary"></i><strong>시스템 정보</strong></div>
+      <div class="card-body">
+        <table class="table table-sm mb-0">
+          <tr><td class="text-muted" style="width:40%">시스템명</td><td>파견전문직 자동배정 시스템</td></tr>
+          <tr><td class="text-muted">로그인 계정</td><td>{{ session.admin_name }}</td></tr>
+          <tr><td class="text-muted">기술 스택</td><td>Python / Flask / SQLite / Bootstrap</td></tr>
+        </table>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

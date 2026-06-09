@@ -1,0 +1,175 @@
+{% extends "base.html" %}
+{% block title %}파견전문직 관리{% endblock %}
+{% block page_title %}파견전문직 관리{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-auto">
+    <button class="btn btn-primary" data-bs-toggle="modal" data-bs-target="#addModal">
+      <i class="bi bi-plus-circle me-1"></i>파견전문직 등록
+    </button>
+  </div>
+  <div class="col-auto">
+    <a href="{{ url_for('excel_download', kind='specialist') }}" class="btn btn-outline-success">
+      <i class="bi bi-download me-1"></i>엑셀 다운로드
+    </a>
+  </div>
+</div>
+
+<div class="card">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <span><i class="bi bi-person-badge me-2 text-primary"></i><strong>파견전문직 목록</strong></span>
+    <span class="badge bg-secondary">총 {{ specialists|length }}명</span>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0" data-sortable>
+        <thead>
+          <tr>
+            <th>#</th>
+            <th data-sort="text">이름</th>
+            <th data-sort="text">주재점포</th>
+            <th class="text-center" data-sort="text">수도권 전용</th>
+            <th data-sort="text">자택 주소</th>
+            <th class="text-center">관리</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for s in specialists %}
+          <tr>
+            <td class="text-muted small">{{ loop.index }}</td>
+            <td><strong>{{ s.name }}</strong></td>
+            <td>
+              {% if s.home_branch_name %}
+                <span class="badge bg-info text-dark">{{ s.home_branch_name }}</span>
+              {% else %}
+                <span class="text-muted small">미지정</span>
+              {% endif %}
+            </td>
+            <td class="text-center">
+              {% if s.metro_only == 'Y' %}
+                <span class="badge bg-primary">수도권 전용</span>
+              {% else %}
+                <span class="text-muted small">전국</span>
+              {% endif %}
+            </td>
+            <td>{{ s.home_address or '-' }}</td>
+            <td class="text-center">
+              <button class="btn btn-sm btn-outline-primary me-1"
+                onclick="openEditModal({{ s.id }}, '{{ s.name }}', '{{ s.home_branch_id or '' }}', '{{ s.home_address or '' }}', '{{ s.metro_only }}')">
+                <i class="bi bi-pencil"></i>
+              </button>
+              <form method="POST" action="{{ url_for('delete_specialist', sid=s.id) }}" class="d-inline"
+                    onsubmit="return confirm('{{ s.name }} 님을 삭제하시겠습니까?')">
+                <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-trash"></i></button>
+              </form>
+            </td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-5">등록된 파견전문직이 없습니다.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- 등록 모달 -->
+<div class="modal fade" id="addModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-person-badge me-2"></i>파견전문직 등록</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" action="{{ url_for('add_specialist') }}">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">이름 <span class="text-danger">*</span></label>
+            <input type="text" name="name" class="form-control" placeholder="예: 홍길동" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">주재점포</label>
+            <select name="home_branch_id" class="form-select">
+              <option value="">선택 안 함</option>
+              {% for b in branches %}
+              <option value="{{ b.id }}">{{ b.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">자택 주소</label>
+            <input type="text" name="home_address" class="form-control" placeholder="예: 경기도 성남시">
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="metro_only" value="Y" id="addMetroOnly">
+            <label class="form-check-label" for="addMetroOnly">
+              수도권 전용 (수도권 지점에만 파견)
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+          <button type="submit" class="btn btn-primary">등록</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+
+<!-- 수정 모달 -->
+<div class="modal fade" id="editModal" tabindex="-1">
+  <div class="modal-dialog">
+    <div class="modal-content">
+      <div class="modal-header">
+        <h5 class="modal-title"><i class="bi bi-pencil me-2"></i>파견전문직 수정</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="POST" id="editForm">
+        <div class="modal-body">
+          <div class="mb-3">
+            <label class="form-label fw-semibold">이름</label>
+            <input type="text" name="name" id="editName" class="form-control" required>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">주재점포</label>
+            <select name="home_branch_id" id="editBranch" class="form-select">
+              <option value="">선택 안 함</option>
+              {% for b in branches %}
+              <option value="{{ b.id }}">{{ b.name }}</option>
+              {% endfor %}
+            </select>
+          </div>
+          <div class="mb-3">
+            <label class="form-label fw-semibold">자택 주소</label>
+            <input type="text" name="home_address" id="editAddress" class="form-control">
+          </div>
+          <div class="form-check">
+            <input class="form-check-input" type="checkbox" name="metro_only" value="Y" id="editMetroOnly">
+            <label class="form-check-label" for="editMetroOnly">
+              수도권 전용 (수도권 지점에만 파견)
+            </label>
+          </div>
+        </div>
+        <div class="modal-footer">
+          <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">취소</button>
+          <button type="submit" class="btn btn-primary">저장</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+function openEditModal(id, name, branchId, address, metroOnly) {
+  document.getElementById('editForm').action = `/specialists/edit/${id}`;
+  document.getElementById('editName').value = name;
+  document.getElementById('editBranch').value = branchId;
+  document.getElementById('editAddress').value = address;
+  document.getElementById('editMetroOnly').checked = (metroOnly === 'Y');
+  new bootstrap.Modal(document.getElementById('editModal')).show();
+}
+</script>
+{% endblock %}

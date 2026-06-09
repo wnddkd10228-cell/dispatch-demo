@@ -1,0 +1,122 @@
+{% extends "base.html" %}
+{% block title %}수동 재배정{% endblock %}
+{% block page_title %}수동 재배정{% endblock %}
+
+{% block content %}
+<div class="row g-3 mb-3">
+  <div class="col-auto">
+    <form method="GET" action="{{ url_for('manual_page') }}">
+      <select name="date" class="form-select" onchange="this.form.submit()">
+        <option value="">날짜 선택</option>
+        {% for d in dates %}
+        <option value="{{ d }}" {% if d == selected_date %}selected{% endif %}>{{ d }}</option>
+        {% endfor %}
+      </select>
+    </form>
+  </div>
+  <div class="col-auto">
+    <a href="{{ url_for('excel_download', kind='change') }}" class="btn btn-outline-success">
+      <i class="bi bi-download me-1"></i>변경 이력 다운로드
+    </a>
+  </div>
+</div>
+
+{% if selected_date %}
+<div class="card mb-4">
+  <div class="card-header d-flex align-items-center">
+    <i class="bi bi-pencil-square me-2 text-primary"></i>
+    <strong>{{ selected_date }} 배정 결과 — 수동 변경</strong>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0 align-middle">
+        <thead>
+          <tr>
+            <th>지점</th>
+            <th>현재 배정자</th>
+            <th style="min-width:180px">변경할 담당자</th>
+            <th style="min-width:160px">변경 사유</th>
+            <th class="text-center">적용</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for a in assignments %}
+          <tr>
+            <td><strong>{{ a.branch_name }}</strong></td>
+            <td>
+              {% if a.spec_name %}
+                <span class="badge bg-info text-dark">{{ a.spec_name }}</span>
+              {% else %}
+                <span class="badge bg-danger">배정불가</span>
+              {% endif %}
+            </td>
+            <form method="POST" action="{{ url_for('manual_change') }}">
+              <input type="hidden" name="assignment_id" value="{{ a.id }}">
+              <input type="hidden" name="date_str" value="{{ selected_date }}">
+              <td>
+                <select name="after_spec_id" class="form-select form-select-sm" required>
+                  <option value="">선택</option>
+                  {% for s in specialists %}
+                  <option value="{{ s.id }}" {% if s.id == a.specialist_id %}selected{% endif %}>{{ s.name }}</option>
+                  {% endfor %}
+                </select>
+              </td>
+              <td>
+                <input type="text" name="reason" class="form-control form-control-sm" placeholder="변경 사유">
+              </td>
+              <td class="text-center">
+                <button type="submit" class="btn btn-sm btn-primary">
+                  <i class="bi bi-check-lg"></i>
+                </button>
+              </td>
+            </form>
+          </tr>
+          {% else %}
+          <tr><td colspan="5" class="text-center text-muted py-5">
+            배정 결과가 없습니다.
+          </td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- 변경 이력 -->
+<div class="card">
+  <div class="card-header"><i class="bi bi-clock-history me-2 text-primary"></i><strong>수동 재배정 이력</strong></div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>변경일시</th>
+            <th>배정일자</th>
+            <th>지점</th>
+            <th>변경 전</th>
+            <th>변경 후</th>
+            <th>사유</th>
+            <th>변경자</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in changes %}
+          <tr>
+            <td class="text-muted small">{{ c.changed_at[:16] }}</td>
+            <td>{{ c.request_date }}</td>
+            <td>{{ c.branch_name }}</td>
+            <td><span class="text-danger">{{ c.before_name or '배정불가' }}</span></td>
+            <td><span class="text-success fw-semibold">{{ c.after_name or '-' }}</span></td>
+            <td class="small text-muted">{{ c.change_reason or '-' }}</td>
+            <td class="small">{{ c.changed_by }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="7" class="text-center text-muted py-4">수동 재배정 이력이 없습니다.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}

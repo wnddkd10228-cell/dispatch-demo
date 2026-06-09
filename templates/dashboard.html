@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% block title %}대시보드{% endblock %}
+{% block page_title %}대시보드{% endblock %}
+
+{% block content %}
+<!-- KPI 카드 -->
+<div class="row g-3 mb-4">
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card kpi-blue">
+      <div class="kpi-icon"><i class="bi bi-inbox"></i></div>
+      <div class="kpi-value">{{ summary.today_req }}</div>
+      <div class="kpi-label">오늘 파견 요청</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card kpi-green">
+      <div class="kpi-icon"><i class="bi bi-check-circle"></i></div>
+      <div class="kpi-value">{{ summary.today_done }}</div>
+      <div class="kpi-label">오늘 배정 완료</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card kpi-orange">
+      <div class="kpi-icon"><i class="bi bi-hourglass-split"></i></div>
+      <div class="kpi-value">{{ summary.pending }}</div>
+      <div class="kpi-label">미처리 요청</div>
+    </div>
+  </div>
+  <div class="col-6 col-lg-3">
+    <div class="kpi-card kpi-red">
+      <div class="kpi-icon"><i class="bi bi-x-circle"></i></div>
+      <div class="kpi-value">{{ summary.unassigned }}</div>
+      <div class="kpi-label">누적 배정불가</div>
+    </div>
+  </div>
+</div>
+
+<div class="row g-3 mb-4">
+  <!-- 월별 현황 차트 -->
+  <div class="col-lg-7">
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center">
+        <i class="bi bi-bar-chart me-2 text-primary"></i>
+        <strong>월별 파견 현황</strong>
+      </div>
+      <div class="card-body">
+        <canvas id="monthlyChart" height="200"></canvas>
+      </div>
+    </div>
+  </div>
+
+  <!-- 파견전문직별 누적 -->
+  <div class="col-lg-5">
+    <div class="card h-100">
+      <div class="card-header d-flex align-items-center">
+        <i class="bi bi-person-lines-fill me-2 text-primary"></i>
+        <strong>파견전문직별 배정 현황</strong>
+      </div>
+      <div class="card-body p-0">
+        <div class="table-responsive">
+          <table class="table table-sm table-hover mb-0">
+            <thead>
+              <tr>
+                <th>이름</th>
+                <th class="text-center">최근 3개월</th>
+                <th class="text-center">누적</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for s in spec_stats %}
+              <tr>
+                <td>{{ s.name }}</td>
+                <td class="text-center">
+                  <span class="badge bg-primary">{{ s.recent_3m }}회</span>
+                </td>
+                <td class="text-center">
+                  <span class="badge bg-secondary">{{ s.total_count }}회</span>
+                </td>
+              </tr>
+              {% else %}
+              <tr><td colspan="3" class="text-center text-muted py-4">데이터 없음</td></tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- 최근 수동 변경 이력 -->
+<div class="card">
+  <div class="card-header d-flex align-items-center justify-content-between">
+    <span><i class="bi bi-clock-history me-2 text-primary"></i><strong>최근 수동 재배정 이력</strong></span>
+    <a href="{{ url_for('manual_page') }}" class="btn btn-sm btn-outline-primary">전체 보기</a>
+  </div>
+  <div class="card-body p-0">
+    <div class="table-responsive">
+      <table class="table table-hover mb-0">
+        <thead>
+          <tr>
+            <th>변경일시</th>
+            <th>배정일자</th>
+            <th>지점</th>
+            <th>변경 전</th>
+            <th>변경 후</th>
+            <th>사유</th>
+          </tr>
+        </thead>
+        <tbody>
+          {% for c in recent_changes %}
+          <tr>
+            <td class="text-muted small">{{ c.changed_at[:16] }}</td>
+            <td>{{ c.request_date }}</td>
+            <td>{{ c.branch_name }}</td>
+            <td><span class="text-danger">{{ c.before_name or '배정불가' }}</span></td>
+            <td><span class="text-success fw-semibold">{{ c.after_name or '-' }}</span></td>
+            <td class="text-muted small">{{ c.change_reason or '-' }}</td>
+          </tr>
+          {% else %}
+          <tr><td colspan="6" class="text-center text-muted py-4">수동 재배정 이력이 없습니다.</td></tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+const monthlyData = {{ monthly | tojson }};
+const labels = monthlyData.map(r => r.month);
+const assigned = monthlyData.map(r => r.assigned);
+const unassigned = monthlyData.map(r => r.unassigned);
+
+new Chart(document.getElementById('monthlyChart'), {
+  type: 'bar',
+  data: {
+    labels: labels.length ? labels : ['데이터 없음'],
+    datasets: [
+      { label: '배정완료', data: assigned, backgroundColor: '#1B3A6B', borderRadius: 4 },
+      { label: '배정불가', data: unassigned, backgroundColor: '#E05C2A', borderRadius: 4 }
+    ]
+  },
+  options: {
+    responsive: true,
+    plugins: { legend: { position: 'top' } },
+    scales: { x: { stacked: false }, y: { beginAtZero: true, ticks: { stepSize: 1 } } }
+  }
+});
+</script>
+{% endblock %}
